@@ -1,0 +1,24 @@
+{
+  "evaluation_split": "validation",
+  "architecture": "CataNet-Scratch",
+  "best_epoch": 9,
+  "average_precision": 0.8498923821293611,
+  "auroc": 0.9778601482668804,
+  "threshold_status": "Selected on validation for at least 90% accuracy",
+  "split_manifest_sha256": "b742e88f87f15d2f8ba1f7b7353e99b4ee86eac6462dffc66fdbd95e3f6b4cd6",
+  "score_type": "uncalibrated softmax score",
+  "threshold": 0.6323250532150269,
+  "accuracy": 0.9020833333333333,
+  "sensitivity": 0.9565217391304348,
+  "specificity": 0.8963133640552995,
+  "confusion_matrix": [
+    [
+      389,
+      45
+    ],
+    [
+      2,
+      44
+    ]
+  ]
+}

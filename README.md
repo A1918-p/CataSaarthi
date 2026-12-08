@@ -7,6 +7,11 @@ NOTE: Not a diagnostic tool. CataSaarthi produces a "suspected cataract" / "norm
 ## What it does
 A fundus image is checked for quality, then a deep-learning model produces a calibrated Normal vs Suspected-Cataract prediction with an uncertainty estimate. Explainable-AI overlays (Grad-CAM / Score-CAM) show which regions drove the prediction, and a bounded assistant produces a structured, non-diagnostic summary. A human reviewer stays in the loop.
 
+## Connected demo
+
+The [React and Flask demo](demo/README.md) demonstrates patient registration
+and runs the exported CataNet-Scratch model locally.
+
 ## Approach (phased)
 Phase 1 (current): a Streamlit app on top of a trustworthy prediction pipeline - data audit, baseline + transfer-learning models, calibration, image-quality gate, XAI.
 Phase 2 (later, only if a real need appears): richer UI / API / database. We deliberately avoid over-engineering (no Docker / microservices / cloud) unless justified.
