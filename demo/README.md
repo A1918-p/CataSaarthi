@@ -27,18 +27,26 @@ validation metrics. The score shown on screen is an uncalibrated model score.
    frontend-only demo screen.
 2. Choose **Add Patient**, enter fictional details, and register the demo
    patient. Return to the dashboard and choose **New Screening**.
-3. Select the demo patient and the right eye. Upload one of the two files
-   under `model/demo_images` and click **Run CataNet Screening**.
+3. Select the demo patient. Upload their left and right fundus images into
+   the matching fields and click **Run Screening** once.
+4. Review each eye's score and screening result. If exactly one eye is
+   flagged, the screen shows a follow-up message for the fellow eye.
+   If an image needs a retake, replace it in that eye's field and run
+   screening again. The other image stays selected.
+
+The two files in `model/demo_images` are right-eye examples from different
+patients. Use them as individual inference checks and use a matched left/right
+pair to present a patient screening.
 
 | Demo image | Expected display | Model score (approx.) |
 | --- | --- | ---: |
 | `74_right.jpg` | Below cataract threshold | 0.2394 |
 | `560_right.jpg` | Cataract flagged | 0.9385 |
 
-Repeat after clearing the first image. Successful submissions appear under
-**Recent Screenings**. The dashboard keeps its records in memory for the
-current session. The server uses the uploaded image for inference and
-returns the result. Registration details stay in the browser.
+Completed submissions appear under **Recent Screenings** with both results
+in one row. The dashboard keeps its records in memory for the current
+session. The server uses the uploaded images for inference. Registration
+details stay in the browser.
 
 ## Validation result
 
@@ -53,6 +61,10 @@ Node.js is needed to change the frontend. Run `npm ci` and `npm run build`
 to update the bundled site. For live editing, keep the Python server running
 and run `npm run dev` in another terminal.
 
-The model binary and its matching cutoff are in `model/`. The endpoint
-`POST /api/screen` accepts a multipart field called `image` and returns
-`prediction`, `score`, and `threshold`.
+Place the existing model binary in `model/` beside its cutoff file.
+`POST /api/screen/both` accepts the multipart fields `left_image` and
+`right_image`. It returns `eyes.left` and `eyes.right`, each containing
+`prediction`, `score`, and `threshold`, or an `error` if that image could
+not be read or exceeds the size limit. Both file fields are required.
+Each image can be up to 10 MB. `POST /api/screen` also accepts a single
+multipart field called `image` for individual inference checks.

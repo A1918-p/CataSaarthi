@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -7,7 +6,6 @@ import {
   User,
   Eye,
   FileImage,
-  X,
   CheckCircle,
   ShieldCheck,
   BrainCircuit,
@@ -16,57 +14,117 @@ import {
 
 import "./Screening.css";
 
-function Screening({ patients = [], onBack, setScreenings }) {
-  const [selectedPatient, setSelectedPatient] = useState("");
-  const [eye, setEye] = useState("Right");
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState("");
-  const [error, setError] = useState("");
-  const [result, setResult] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const requestRef = useRef(null);
+const EYES = { left: "Left eye", right: "Right eye" };
+const SIDES = Object.keys(EYES);
+const LABELS = {
+  cataract_flagged: "Cataract flagged",
+  below_threshold: "Below cataract threshold",
+};
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-  useEffect(() => () => requestRef.current?.abort(), []);
+function EyeUpload({ side, upload, result, busy, onChange }) {
+  const label = EYES[side];
+  const inputId = `fundus-${side}`;
+  const preview = upload?.preview;
+
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview);
   }, [preview]);
 
-  const handleFile = (e) => {
-    const uploadedFile = e.target.files?.[0];
+  return (
+    <div className="eye-upload">
+      <h4>{label}</h4>
+      <input
+        className="screening-file-input"
+        id={inputId}
+        type="file"
+        aria-label={`${label} fundus image`}
+        accept={IMAGE_TYPES.join(",")}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) onChange(side, file);
+        }}
+        disabled={busy}
+      />
 
+      {upload ? (
+        <div className="image-preview-card">
+          <img src={preview} alt={`${label} fundus preview`} />
+          <div className="file-information">
+            <FileImage size={17} />
+            <strong>{upload.file.name}</strong>
+          </div>
+          <label htmlFor={inputId} className="screening-retake">Retake image</label>
+        </div>
+      ) : (
+        <label htmlFor={inputId} className="upload-area">
+          <span className="upload-icon"><Upload size={25} /></span>
+          <strong>Choose fundus image</strong>
+          <span>JPG, PNG, WEBP · Up to 10 MB</span>
+        </label>
+      )}
+
+      {result?.error && (
+        <div className="screening-error" role="alert">
+          <AlertCircle size={17} />
+          <div>
+            <strong>Retake required</strong>
+            <p>{result.error}</p>
+          </div>
+        </div>
+      )}
+
+      {result?.prediction && (
+        <div
+          className={result.prediction === "cataract_flagged"
+            ? "screening-warning eye-result" : "screening-success eye-result"}
+          role="status"
+        >
+          {result.prediction === "cataract_flagged"
+            ? <AlertCircle size={17} /> : <CheckCircle size={17} />}
+          <div>
+            <strong>{LABELS[result.prediction]}</strong>
+            <p>Model score {result.score.toFixed(4)} · Cutoff {result.threshold.toFixed(4)}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Screening({ patients = [], onBack, setScreenings }) {
+  const [selectedPatient, setSelectedPatient] = useState("");
+  const [uploads, setUploads] = useState({});
+  const [results, setResults] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const requestRef = useRef(null);
+
+  useEffect(() => () => requestRef.current?.abort(), []);
+
+  const handleFile = (side, file) => {
     setError("");
-    setResult(null);
-
-    if (!uploadedFile) return;
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
-
-    if (!allowedTypes.includes(uploadedFile.type)) {
-      setError("Please upload a JPG, PNG, or WEBP image.");
-      setFile(null);
-      setPreview("");
-      e.target.value = "";
-      return;
+    let fileError;
+    if (file.type && !IMAGE_TYPES.includes(file.type)) {
+      fileError = "Please upload a JPG, PNG, or WEBP image.";
+    } else if (!file.size) {
+      fileError = "The image is empty. Choose another image.";
+    } else if (file.size > MAX_IMAGE_BYTES) {
+      fileError = "Image size must be 10 MB or less.";
     }
 
-    if (uploadedFile.size > 10 * 1024 * 1024) {
-      setError("Image size must be less than 10 MB.");
-      setFile(null);
-      setPreview("");
-      e.target.value = "";
-      return;
-    }
-
-    setFile(uploadedFile);
-    setPreview(URL.createObjectURL(uploadedFile));
+    const upload = fileError ? null : { file, preview: URL.createObjectURL(file) };
+    setUploads((previous) => ({ ...previous, [side]: upload }));
+    setResults((previous) => ({
+      ...previous,
+      [side]: fileError ? { error: fileError } : null,
+    }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     if (requestRef.current) return;
 
     const patient = patients.find(({ id }) => id === selectedPatient);
@@ -75,44 +133,51 @@ function Screening({ patients = [], onBack, setScreenings }) {
       return;
     }
 
-    if (!file) {
-      setError("Please upload a fundus image.");
+    if (!SIDES.every((side) => uploads[side])) {
+      setError("Please upload a fundus image for each eye.");
       return;
     }
 
+    const data = new FormData();
+    for (const side of SIDES) {
+      data.append(`${side}_image`, uploads[side].file);
+    }
+
     setError("");
-    setResult(null);
+    setResults({});
     setBusy(true);
     const controller = new AbortController();
     requestRef.current = controller;
-    const data = new FormData();
-    data.append("image", file);
 
     try {
-      const response = await fetch("/api/screen", {
+      const response = await fetch("/api/screen/both", {
         method: "POST",
         body: data,
         signal: controller.signal,
       });
-      const prediction = await response.json().catch(() => null);
-      if (!response.ok || !prediction) {
-        throw new Error(prediction?.error || "CataNet is unavailable. Check the local server and try again.");
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.eyes?.left || !payload?.eyes?.right) {
+        throw new Error(payload?.error || "CataNet is unavailable. Check the local server and try again.");
       }
+      if (controller.signal.aborted) return;
 
-      const label = prediction.prediction === "cataract_flagged"
-        ? "Cataract flagged"
-        : "Below cataract threshold";
-      setResult({ ...prediction, label });
-      setScreenings((previous) => [
-        ...previous,
-        {
+      const eyes = payload.eyes;
+      setResults(eyes);
+      if (SIDES.every((side) => eyes[side].prediction)) {
+        const flagged = SIDES.some((side) => eyes[side].prediction === "cataract_flagged");
+        const screening = {
           id: crypto.randomUUID(),
           patientId: patient.id,
           patientName: patient.name,
           date: new Date().toLocaleDateString(),
-          result: label,
-        },
-      ]);
+          result: flagged ? LABELS.cataract_flagged : LABELS.below_threshold,
+          eyeResults: SIDES.map((side) => ({
+            eye: EYES[side],
+            label: LABELS[eyes[side].prediction],
+          })),
+        };
+        setScreenings((previous) => [...previous, screening]);
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         setError(error instanceof TypeError
@@ -125,12 +190,10 @@ function Screening({ patients = [], onBack, setScreenings }) {
     }
   };
 
-  const resetUpload = () => {
-    setFile(null);
-    setPreview("");
-    setResult(null);
-    setError("");
-  };
+  const flaggedEyes = SIDES.filter((side) => results[side]?.prediction === "cataract_flagged");
+  const followUp = flaggedEyes.length === 1 && SIDES.every((side) => results[side]?.prediction);
+  const flaggedEye = flaggedEyes[0];
+  const fellowEye = SIDES.find((side) => side !== flaggedEye);
 
   return (
     <div className="screening-page">
@@ -160,10 +223,9 @@ function Screening({ patients = [], onBack, setScreenings }) {
       {/* TITLE */}
 
       <section className="screening-heading">
-        <span>AI SCREENING MODULE</span>
         <h1>New Eye Screening</h1>
         <p>
-          Upload a retinal fundus image to run CataNet-Scratch.
+          Upload one retinal fundus image per eye to screen both together.
         </p>
       </section>
 
@@ -178,10 +240,7 @@ function Screening({ patients = [], onBack, setScreenings }) {
               <ImagePlus size={22} />
             </div>
 
-            <div>
-              <h3>Screening Details</h3>
-              <p>Select patient and upload retinal image</p>
-            </div>
+            <h3>Screening Details</h3>
           </div>
 
           <form onSubmit={handleSubmit}>
@@ -189,7 +248,7 @@ function Screening({ patients = [], onBack, setScreenings }) {
             {/* PATIENT SELECTION */}
 
             <div className="screening-field">
-              <label>
+              <label htmlFor="screening-patient">
                 Select Registered Patient *
               </label>
 
@@ -197,10 +256,12 @@ function Screening({ patients = [], onBack, setScreenings }) {
                 <User size={18} />
 
                 <select
+                  id="screening-patient"
                   value={selectedPatient}
                   onChange={(e) => {
                     setSelectedPatient(e.target.value);
-                    setResult(null);
+                    setResults({});
+                    setError("");
                   }}
                   disabled={busy}
                   required
@@ -222,117 +283,18 @@ function Screening({ patients = [], onBack, setScreenings }) {
               )}
             </div>
 
-            {/* EYE SELECTION */}
-
-            <div className="screening-field">
-              <label>Eye to be Screened *</label>
-
-              <div className="eye-options">
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={eye === "Right" ? "eye-option selected" : "eye-option"}
-                  onClick={() => {
-                    setEye("Right");
-                    setResult(null);
-                  }}
-                >
-                  <Eye size={18} />
-                  Right Eye
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={eye === "Left" ? "eye-option selected" : "eye-option"}
-                  onClick={() => {
-                    setEye("Left");
-                    setResult(null);
-                  }}
-                >
-                  <Eye size={18} />
-                  Left Eye
-                </button>
-
-              </div>
+            <div className="eye-uploads">
+              {SIDES.map((side) => (
+                <EyeUpload
+                  key={side}
+                  side={side}
+                  upload={uploads[side]}
+                  result={results[side]}
+                  onChange={handleFile}
+                  busy={busy}
+                />
+              ))}
             </div>
-
-            {/* IMAGE UPLOAD */}
-
-            <div className="screening-field">
-              <label>Upload Fundus Image *</label>
-
-              {!preview ? (
-
-                <label htmlFor="fundus-file" className="upload-area">
-
-                  <div className="upload-icon">
-                    <Upload size={27} />
-                  </div>
-
-                  <h4>Upload Retinal Fundus Image</h4>
-
-                  <p>
-                    Click to browse or choose an image from your computer
-                  </p>
-
-                  <span>
-                    Supported formats: JPG, PNG, WEBP · Maximum 10 MB
-                  </span>
-
-                  <input
-                    id="fundus-file"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleFile}
-                    disabled={busy}
-                    hidden
-                  />
-
-                </label>
-
-              ) : (
-
-                <div className="image-preview-card">
-
-                  <div className="preview-top">
-                    <span>
-                      <FileImage size={17} />
-                      Image Preview
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={resetUpload}
-                      disabled={busy}
-                      aria-label="Remove uploaded image"
-                    >
-                      <X size={18} />
-                    </button>
-                  </div>
-
-                  <img
-                    src={preview}
-                    alt="Uploaded fundus image preview"
-                  />
-
-                  <div className="file-information">
-                    <CheckCircle size={17} />
-                    <div>
-                      <strong>{file.name}</strong>
-                      <small>
-                        {(file.size / (1024 * 1024)).toFixed(2)} MB
-                      </small>
-                    </div>
-                  </div>
-
-                </div>
-
-              )}
-            </div>
-
-            {/* ERROR */}
 
             {error && (
               <div className="screening-error" role="alert">
@@ -341,44 +303,28 @@ function Screening({ patients = [], onBack, setScreenings }) {
               </div>
             )}
 
-            {result && (
-              <div className={result.prediction === "cataract_flagged"
-                ? "screening-warning" : "screening-success"} role="status">
-                {result.prediction === "cataract_flagged"
-                  ? <AlertCircle size={19} /> : <CheckCircle size={19} />}
+            {followUp && (
+              <div className="screening-warning follow-up" role="status">
+                <AlertCircle size={18} />
                 <div>
-                  <strong>{result.label}</strong>
+                  <strong>Fellow-eye follow-up</strong>
                   <p>
-                    {eye} eye · Model score {result.score.toFixed(4)} ·
-                    Cutoff {result.threshold.toFixed(4)}
+                    {EYES[flaggedEye]} was flagged. Ask an eye care professional
+                    about follow-up for the {EYES[fellowEye].toLowerCase()}.
                   </p>
-                  <p>CataNet-Scratch screening demo</p>
                 </div>
               </div>
             )}
 
-            {/* ACTIONS */}
-
             <div className="screening-actions">
-
               <button
                 type="submit"
                 className="screening-submit"
-                disabled={busy || patients.length === 0 || !file}
+                disabled={busy || !selectedPatient || !SIDES.every((side) => uploads[side])}
               >
                 <BrainCircuit size={19} />
-                {busy ? "Analyzing…" : "Run CataNet Screening"}
+                {busy ? "Analyzing…" : "Run Screening"}
               </button>
-
-              <button
-                type="button"
-                className="screening-clear"
-                disabled={busy}
-                onClick={resetUpload}
-              >
-                Clear Image
-              </button>
-
             </div>
 
           </form>
@@ -409,7 +355,7 @@ function Screening({ patients = [], onBack, setScreenings }) {
 
           <div className="screening-info-point">
             <CheckCircle size={17} />
-            <span>Verify the correct patient and eye.</span>
+            <span>Verify the patient and match each image to its eye.</span>
           </div>
 
           <div className="screening-info-point">

@@ -13,8 +13,10 @@ from torchvision import transforms as T
 ROOT = Path(__file__).resolve().parent
 MODEL_DIR = ROOT / "model"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_MULTIPART_OVERHEAD = 64 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+IMAGE_SIZE_ERROR = "Image size must be 10 MB or less."
 
 
 class InvalidImage(ValueError):
@@ -58,7 +60,7 @@ def create_app():
 
     model = torch.jit.load(str(MODEL_DIR / "catanet_inference.ts"), map_location="cpu").eval()
     app = Flask(__name__, static_folder=str(ROOT / "dist"), static_url_path="")
-    app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + 64 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 2 * MAX_IMAGE_BYTES + MAX_MULTIPART_OVERHEAD
 
     @app.get("/")
     def index():
@@ -66,33 +68,52 @@ def create_app():
 
     @app.errorhandler(413)
     def file_too_large(_error):
-        return jsonify(error="Image size must be 10 MB or less."), 413
+        return jsonify(error="Each image must be 10 MB or less."), 413
 
-    @app.post("/api/screen")
-    def screen():
-        upload = request.files.get("image")
-        if upload is None or not upload.filename:
-            return jsonify(error="Please upload a fundus image."), 400
+    def screen_upload(upload):
         upload.stream.seek(0, 2)
         size = upload.stream.tell()
         upload.stream.seek(0)
         if size > MAX_IMAGE_BYTES:
-            return file_too_large(None)
+            return {"error": IMAGE_SIZE_ERROR}, 413
         try:
             image_tensor = preprocess(upload.stream)
         except InvalidImage as exc:
-            return jsonify(error=str(exc)), 400
+            return {"error": str(exc)}, 400
 
         with torch.inference_mode():
             score = model(image_tensor).softmax(dim=1)[0, 1].item()
         if not math.isfinite(score):
             app.logger.error("CataNet returned a nonfinite score.")
-            return jsonify(error="CataNet could not score this image."), 500
-        return jsonify(
-            prediction="cataract_flagged" if score >= threshold else "below_threshold",
-            score=score,
-            threshold=threshold,
-        )
+            return {"error": "CataNet could not score this image."}, 500
+        return {
+            "prediction": "cataract_flagged" if score >= threshold else "below_threshold",
+            "score": score,
+            "threshold": threshold,
+        }, 200
+
+    @app.post("/api/screen")
+    def screen():
+        request.max_content_length = MAX_IMAGE_BYTES + MAX_MULTIPART_OVERHEAD
+        upload = request.files.get("image")
+        if upload is None or not upload.filename:
+            return jsonify(error="Please upload a fundus image."), 400
+        result, status = screen_upload(upload)
+        return jsonify(result), status
+
+    @app.post("/api/screen/both")
+    def screen_both():
+        uploads = {eye: request.files.get(f"{eye}_image") for eye in ("left", "right")}
+        if any(upload is None or not upload.filename for upload in uploads.values()):
+            return jsonify(error="Please upload a fundus image for each eye."), 400
+
+        results = {}
+        for eye, upload in uploads.items():
+            result, status = screen_upload(upload)
+            if status == 500:
+                return jsonify(error=f"CataNet could not score the {eye} eye."), status
+            results[eye] = result
+        return jsonify(eyes=results)
 
     return app
 

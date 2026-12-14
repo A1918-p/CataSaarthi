@@ -70,9 +70,9 @@ function Dashboard({ onLogout }) {
       color: "blue",
     },
     {
-      title: "Below cataract threshold",
+      title: "Both eyes below cutoff",
       value: looksFine,
-      change: "Scores below the demo cutoff",
+      change: "Both scores below the demo cutoff",
       icon: ShieldCheck,
       color: "green",
     },
@@ -84,7 +84,7 @@ function Dashboard({ onLogout }) {
       color: "orange",
     },
     {
-      title: "Cataract flagged",
+      title: "At least one eye flagged",
       value: likelyCataract,
       change: "Further evaluation needed",
       icon: Activity,
@@ -342,7 +342,7 @@ function Dashboard({ onLogout }) {
                     <th>Patient ID</th>
                     <th>Patient</th>
                     <th>Date</th>
-                    <th>Screening Result</th>
+                    <th>Eye Results</th>
                   </tr>
                 </thead>
 
@@ -369,17 +369,18 @@ function Dashboard({ onLogout }) {
                           </td>
 
                           <td>
-                            <span
-                              className={`result-badge ${
-                                item.result === "Below cataract threshold"
-                                  ? "normal"
-                                  : item.result === "Cataract flagged"
-                                  ? "warning"
-                                  : "review"
-                              }`}
-                            >
-                              {item.result || "Pending"}
-                            </span>
+                            <ul className="eye-result-list">
+                              {item.eyeResults.map(({ eye, label }) => (
+                                <li key={eye}>
+                                  <strong>{eye}</strong>
+                                  <span className={`result-badge ${
+                                    label === "Cataract flagged" ? "warning" : "normal"
+                                  }`}>
+                                    {label}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
                           </td>
 
                         </tr>

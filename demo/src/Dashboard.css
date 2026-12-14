@@ -422,6 +422,19 @@ td {
   font-weight: 700;
 }
 
+.eye-result-list {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+}
+
+.eye-result-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .result-badge {
   display: inline-block;
   padding: 6px 9px;
@@ -433,11 +446,6 @@ td {
 .result-badge.normal {
   color: #32966B;
   background: #E9F7EF;
-}
-
-.result-badge.review {
-  color: #C48B42;
-  background: #FFF5E7;
 }
 
 .result-badge.warning {
