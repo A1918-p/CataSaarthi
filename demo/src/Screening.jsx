@@ -86,7 +86,7 @@ function EyeUpload({ side, upload, result, busy, onChange }) {
             ? <AlertCircle size={17} /> : <CheckCircle size={17} />}
           <div>
             <strong>{LABELS[result.prediction]}</strong>
-            <p>Model score {result.score.toFixed(4)} · Cutoff {result.threshold.toFixed(4)}</p>
+            <p>Model score {result.score.toFixed(6)} · Cutoff {result.threshold.toFixed(6)}</p>
           </div>
         </div>
       )}
@@ -157,7 +157,7 @@ function Screening({ patients = [], onBack, setScreenings }) {
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload?.eyes?.left || !payload?.eyes?.right) {
-        throw new Error(payload?.error || "CataNet is unavailable. Check the local server and try again.");
+        throw new Error(payload?.error || "Screening is unavailable. Check the local server and try again.");
       }
       if (controller.signal.aborted) return;
 
@@ -181,7 +181,7 @@ function Screening({ patients = [], onBack, setScreenings }) {
     } catch (error) {
       if (!controller.signal.aborted) {
         setError(error instanceof TypeError
-          ? "Could not reach CataNet. Check the local server and try again."
+          ? "Could not reach the screening server. Check that it is running and try again."
           : error.message);
       }
     } finally {
@@ -373,7 +373,7 @@ function Screening({ patients = [], onBack, setScreenings }) {
 
           <div className="model-status">
             <span className="status-dot"></span>
-            AI Model: CataNet-Scratch
+            AI Model: ResNet18
           </div>
 
         </aside>

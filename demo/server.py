@@ -1,4 +1,4 @@
-"""Local CataNet-Scratch screening demo."""
+"""Local ResNet18 screening demo."""
 
 import json
 import math
@@ -9,6 +9,7 @@ from flask import Flask, jsonify, request
 from PIL import Image, UnidentifiedImageError
 import torch
 from torchvision import transforms as T
+from torchvision.models import resnet18
 
 ROOT = Path(__file__).resolve().parent
 MODEL_DIR = ROOT / "model"
@@ -55,10 +56,20 @@ def create_app():
     with (MODEL_DIR / "demo_validation_metrics.json").open(encoding="utf-8") as file:
         metrics = json.load(file)
     threshold = float(metrics["threshold"])
-    if metrics["architecture"] != "CataNet-Scratch" or not 0 < threshold < 1:
-        raise ValueError("Invalid CataNet demo metrics file.")
+    if metrics["architecture"] != "ResNet18" or not 0 < threshold < 1:
+        raise ValueError("Invalid ResNet18 demo metrics file.")
 
-    model = torch.jit.load(str(MODEL_DIR / "catanet_inference.ts"), map_location="cpu").eval()
+    checkpoint_path = MODEL_DIR / "resnet18_checkpoint.pt"
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(f"Copy the trained ResNet18 checkpoint to {checkpoint_path}.")
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    if checkpoint["architecture"] != "ResNet18" or checkpoint["metrics"]["threshold"] != threshold:
+        raise ValueError("The ResNet18 checkpoint does not match the demo validation cutoff.")
+
+    model = resnet18(weights=None)
+    model.fc = torch.nn.Linear(model.fc.in_features, 1)
+    model.load_state_dict(checkpoint["state_dict"])
+    model.eval()
     app = Flask(__name__, static_folder=str(ROOT / "dist"), static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = 2 * MAX_IMAGE_BYTES + MAX_MULTIPART_OVERHEAD
 
@@ -82,10 +93,10 @@ def create_app():
             return {"error": str(exc)}, 400
 
         with torch.inference_mode():
-            score = model(image_tensor).softmax(dim=1)[0, 1].item()
+            score = model(image_tensor).sigmoid().item()
         if not math.isfinite(score):
-            app.logger.error("CataNet returned a nonfinite score.")
-            return {"error": "CataNet could not score this image."}, 500
+            app.logger.error("ResNet18 returned a nonfinite score.")
+            return {"error": "ResNet18 could not score this image."}, 500
         return {
             "prediction": "cataract_flagged" if score >= threshold else "below_threshold",
             "score": score,
@@ -111,7 +122,7 @@ def create_app():
         for eye, upload in uploads.items():
             result, status = screen_upload(upload)
             if status == 500:
-                return jsonify(error=f"CataNet could not score the {eye} eye."), status
+                return jsonify(error=f"ResNet18 could not score the {eye} eye."), status
             results[eye] = result
         return jsonify(eyes=results)
 

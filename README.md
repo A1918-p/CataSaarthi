@@ -10,7 +10,7 @@ A fundus image is checked for quality, then a deep-learning model produces a cal
 ## Connected demo
 
 The [React and Flask demo](demo/README.md) demonstrates patient registration
-and runs the exported CataNet-Scratch model locally.
+and runs the trained ResNet18 model locally.
 
 ## Approach (phased)
 Phase 1 (current): a Streamlit app on top of a trustworthy prediction pipeline - data audit, baseline + transfer-learning models, calibration, image-quality gate, XAI.

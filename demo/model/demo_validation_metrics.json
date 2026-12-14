@@ -1,24 +1,53 @@
 {
+  "architecture": "ResNet18",
+  "initial_weights": "ResNet18_Weights.IMAGENET1K_V1",
+  "run_type": "full",
   "evaluation_split": "validation",
-  "architecture": "CataNet-Scratch",
-  "best_epoch": 9,
-  "average_precision": 0.8498923821293611,
-  "auroc": 0.9778601482668804,
-  "threshold_status": "Selected on validation for at least 90% accuracy",
   "split_manifest_sha256": "b742e88f87f15d2f8ba1f7b7353e99b4ee86eac6462dffc66fdbd95e3f6b4cd6",
-  "score_type": "uncalibrated softmax score",
-  "threshold": 0.6323250532150269,
-  "accuracy": 0.9020833333333333,
-  "sensitivity": 0.9565217391304348,
-  "specificity": 0.8963133640552995,
+  "image_root": "/kaggle/input/datasets/andrewmvd/ocular-disease-recognition-odir5k/ODIR-5K/ODIR-5K/Training Images",
+  "seed": 42,
+  "gpu": "Tesla T4",
+  "batch_size": 16,
+  "train_images": 2198,
+  "validation_images": 480,
+  "best_epoch": 2,
+  "epochs_completed": 7,
+  "training_batches": 966,
+  "training_precision": "mixed precision (FP16 and FP32)",
+  "training_seconds": 2444.3506951520003,
+  "timing_scope": "Epoch loop including per-epoch validation, excluding setup and artifact export",
+  "average_precision": 0.9320465619423992,
+  "auroc": 0.9895812462432378,
+  "threshold_rule": "At least 90% validation accuracy, then highest sensitivity and specificity",
+  "score_type": "Uncalibrated sigmoid score",
+  "metrics_at_0_5": {
+    "threshold": 0.5,
+    "accuracy": 0.9645833333333333,
+    "sensitivity": 0.9130434782608695,
+    "specificity": 0.9700460829493087,
+    "confusion_matrix": [
+      [
+        421,
+        13
+      ],
+      [
+        4,
+        42
+      ]
+    ]
+  },
+  "threshold": 0.23720669746398926,
+  "accuracy": 0.9375,
+  "sensitivity": 0.9782608695652174,
+  "specificity": 0.9331797235023042,
   "confusion_matrix": [
     [
-      389,
-      45
+      405,
+      29
     ],
     [
-      2,
-      44
+      1,
+      45
     ]
   ]
 }

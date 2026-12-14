@@ -1,14 +1,15 @@
 # CataSaarthi AI screening demo
 
-The React frontend calls a local Python server that runs the exported
-CataNet-Scratch model on CPU. The cutoff comes from the training run’s
-validation metrics. The score shown on screen is an uncalibrated model score.
+The React frontend calls a local Python server that runs the trained
+ResNet18 model on CPU. A sigmoid converts the model's single cataract logit
+to an uncalibrated screening score. The demo uses the full validation
+cutoff of 0.23720669746398926, displayed as 0.237207.
 
 ## Run on Windows
 
-1. From this directory, copy `model/catanet_inference.ts` from the existing
-   CataSaarthi Connected Demo ZIP into `demo/model/`. Copy the ZIP's
-   `model/demo_images/` folder there too if you want to use the sample images.
+1. Copy the trained `resnet18_checkpoint.pt` into `demo/model/`, beside
+   `demo_validation_metrics.json`. The older Connected Demo ZIP has optional
+   sample images in `model/demo_images/`.
 2. Build the frontend once from `demo/`.
 
    ```powershell
@@ -34,14 +35,14 @@ validation metrics. The score shown on screen is an uncalibrated model score.
    If an image needs a retake, replace it in that eye's field and run
    screening again. The other image stays selected.
 
-The two files in `model/demo_images` are right-eye examples from different
+The Connected Demo ZIP contains two optional right-eye samples from different
 patients. Use them as individual inference checks and use a matched left/right
 pair to present a patient screening.
 
 | Demo image | Expected display | Model score (approx.) |
 | --- | --- | ---: |
-| `74_right.jpg` | Below cataract threshold | 0.2394 |
-| `560_right.jpg` | Cataract flagged | 0.9385 |
+| `74_right.jpg` | Below cataract threshold | 0.0086 |
+| `560_right.jpg` | Cataract flagged | 0.9705 |
 
 Completed submissions appear under **Recent Screenings** with both results
 in one row. The dashboard keeps its records in memory for the current
@@ -50,10 +51,9 @@ details stay in the browser.
 
 ## Validation result
 
-The CataNet-Scratch model reached 90.21% accuracy, 95.65% sensitivity, and
-89.63% specificity on 480 validation images at the selected cutoff of
-0.6323250532150269. The test set remains locked. Treat the app as a local
-academic demonstration and use the included public dataset examples.
+ResNet18 reached 93.75% accuracy, 97.83% sensitivity, and 93.32% specificity
+on 480 validation images at the selected cutoff. The test set remains locked.
+Use public dataset examples for this local academic demo.
 
 ## Development
 
@@ -61,7 +61,6 @@ Node.js is needed to change the frontend. Run `npm ci` and `npm run build`
 to update the bundled site. For live editing, keep the Python server running
 and run `npm run dev` in another terminal.
 
-Place the existing model binary in `model/` beside its cutoff file.
 `POST /api/screen/both` accepts the multipart fields `left_image` and
 `right_image`. It returns `eyes.left` and `eyes.right`, each containing
 `prediction`, `score`, and `threshold`, or an `error` if that image could
